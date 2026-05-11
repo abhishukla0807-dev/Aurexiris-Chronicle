@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy: var(--navy-clr);
+  --color-electric-blue: var(--accent-clr);
+  --color-deep-navy: #001f3f;
+  --color-neon-green: #10b981;
+  --color-neon-purple: #8b5cf6;
+
+  /* Theme Variables */
+  --color-bg-primary: var(--bg-p);
+  --color-bg-secondary: var(--bg-s);
+  --color-bg-tertiary: var(--bg-t);
+  --color-text-primary: var(--text-p);
+  --color-text-secondary: var(--text-s);
+  --color-text-muted: var(--text-m);
+  --color-border-primary: var(--border-p);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  :root {
+    --bg-p: #ffffff;
+    --bg-s: #f8fafc;
+    --bg-t: #f1f5f9;
+    --text-p: #0f172a;
+    --text-s: #334155;
+    --text-m: #64748b;
+    --border-p: #e2e8f0;
+    --accent-clr: #1e40af;
+    /* Deep Blue for light mode */
+    --navy-clr: #0f172a;
+  }
+
+  .dark {
+    --bg-p: #0a0f1d;
+    /* Slightly darker navy for better separation */
+    --bg-s: #0f172a;
+    --bg-t: #1e293b;
+    --text-p: #ffffff;
+    --text-s: #94a3b8;
+    --text-m: #64748b;
+    --border-p: #1e293b;
+    --accent-clr: #60a5fa;
+    /* Lighter Blue for dark mode */
+    --navy-clr: #3b82f6;
+    /* Light navy/blue for visibility in dark mode */
+  }
+
+  body {
+    @apply bg-bg-primary text-text-secondary font-sans antialiased transition-colors duration-300;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a {
+    @apply transition-all duration-200;
+  }
+}
+
+.markdown-body {
+  @apply text-text-secondary leading-relaxed;
+}
+
+.markdown-body h1 {
+  @apply text-3xl font-bold text-text-primary mt-8 mb-4;
+}
+
+.markdown-body h2 {
+  @apply text-2xl font-semibold text-text-primary mt-6 mb-3;
+}
+
+.markdown-body h3 {
+  @apply text-xl font-medium text-text-primary mt-4 mb-2;
+}
+
+.markdown-body h2,
+.markdown-body h3 {
+  scroll-margin-top: 80px;
+  @apply text-text-primary mt-8 mb-4;
+
+}
+
+.markdown-body p {
+  @apply mb-4;
+}
+
+.markdown-body ul {
+  @apply list-disc pl-6 mb-4;
+}
+
+.markdown-body ol {
+  @apply list-decimal pl-6 mb-4;
+}
+
+.markdown-body blockquote {
+  @apply border-l-4 border-electric-blue pl-4 italic my-4 text-text-muted;
+}
+
+.markdown-body code {
+  @apply font-mono bg-bg-tertiary px-1 rounded text-neon-green;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-bg-primary;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-bg-tertiary rounded-full hover:bg-border-primary transition-colors;
+}
+
+@keyframes float {
+  0% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}

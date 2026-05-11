@@ -1,0 +1,27 @@
+# Node
+node_modules/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Java / Spring Boot backend
+backend/target/
+backend/*.mv.db
+backend/*.trace.db
+backend/public/certificates/
+*.class
+*.jar
+*.war
+
+# Maven wrapper
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
