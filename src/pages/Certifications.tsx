@@ -7,6 +7,7 @@ import { CertificationFilter } from '../components/certifications/CertificationF
 import { CertificationLightbox } from '../components/certifications/CertificationLightbox';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../api';
 
 export const Certifications = () => {
   const { isAdmin } = useAuth();
@@ -16,15 +17,17 @@ export const Certifications = () => {
   const [activeYear, setActiveYear] = useState('all');
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchCerts = async () => {
       try {
-        const response = await fetch('/api/certifications');
-        const data = await response.json();
+        setError(null);
+        const data = await api.get('/api/certifications');
         setCertifications(data);
       } catch (error) {
         console.error('Failed to fetch certifications:', error);
+        setError('Failed to load certifications. Please try again.');
       } finally {
         setIsLoading(false);
       }
@@ -32,13 +35,13 @@ export const Certifications = () => {
     fetchCerts();
   }, []);
 
-  const platforms = useMemo(() => 
-    Array.from(new Set(certifications.map(c => c.platform))).sort(), 
-  [certifications]);
-  
-  const years = useMemo(() => 
-    Array.from(new Set(certifications.map(c => c.issueDate.split('-')[0]))).sort((a, b) => b.localeCompare(a)), 
-  [certifications]);
+  const platforms = useMemo(() =>
+    Array.from(new Set(certifications.map(c => c.platform))).sort(),
+    [certifications]);
+
+  const years = useMemo(() =>
+    Array.from(new Set(certifications.map(c => c.issueDate.split('-')[0]))).sort((a, b) => b.localeCompare(a)),
+    [certifications]);
 
   const filteredCerts = useMemo(() => {
     return certifications.filter(cert => {
@@ -63,6 +66,31 @@ export const Certifications = () => {
     setSelectedCert(filteredCerts[prevIndex]);
   };
 
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-40">
+        <Loader2 className="w-12 h-12 text-electric-blue animate-spin mb-4" />
+        <p className="text-text-muted">Loading certifications...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-40">
+        <div className="text-6xl mb-4">⚠️</div>
+        <h3 className="text-xl font-bold text-text-primary mb-2">Something went wrong</h3>
+        <p className="text-text-secondary mb-6">{error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="text-electric-blue hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-12 space-y-12">
       <header className="space-y-6">
@@ -77,7 +105,7 @@ export const Certifications = () => {
               Verified credentials earned while learning in public. Each certificate represents a milestone in my engineering journey.
             </p>
           </div>
-          
+
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="flex items-center gap-6 bg-bg-secondary border border-border-primary p-4 rounded-2xl">
               <div className="flex items-center gap-3">
@@ -96,7 +124,7 @@ export const Certifications = () => {
                 </div>
               </div>
             </div>
-            
+
             {isAdmin && (
               <Link
                 to="/certifications/add"
@@ -121,13 +149,14 @@ export const Certifications = () => {
         years={years}
       />
 
-      <CertificationGrid 
-        certifications={filteredCerts} 
-        onView={setSelectedCert} 
+      {/* ✅ Loading state inside content area */}
+      <CertificationGrid
+        certifications={filteredCerts}
+        onView={setSelectedCert}
         onDelete={(id) => setCertifications(prev => prev.filter(c => c.id !== id))}
       />
 
-      {filteredCerts.length === 0 && (
+      {filteredCerts.length === 0 && !isLoading && (
         <div className="text-center py-20 bg-bg-secondary/30 border border-dashed border-border-primary rounded-3xl">
           <ShieldCheck className="w-12 h-12 text-text-muted mx-auto mb-4 opacity-20" />
           <h3 className="text-xl font-bold text-text-secondary">No certificates found</h3>

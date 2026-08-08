@@ -7,6 +7,7 @@ import { formatDate, cn } from '../utils';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import { Post } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../api';
 
 export const PostDetail = () => {
   const { slug } = useParams();
@@ -14,26 +15,29 @@ export const PostDetail = () => {
   const { isAdmin } = useAuth();
   const [post, setPost] = React.useState<Post | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [liked, setLiked] = React.useState(false);
   const [likesCount, setLikesCount] = React.useState(0);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = React.useState(false);
 
   React.useEffect(() => {
     const fetchPost = async () => {
       try {
-        const response = await fetch(`/api/posts/${slug}`);
-        if (response.ok) {
-          const data = await response.json();
-          setPost(data);
-          setLikesCount(data.likes);
-        }
+        setError(null);
+        // ✅ Fetch by slug directly
+        const data = await api.get(`/api/posts/${slug}`);
+        setPost(data);
+        setLikesCount(data.likes || 0);
       } catch (error) {
         console.error('Failed to fetch post:', error);
+        setError('Post not found or failed to load.');
       } finally {
         setIsLoading(false);
       }
     };
-    fetchPost();
+    if (slug) fetchPost();
   }, [slug]);
 
   const { scrollYProgress } = useScroll();
@@ -48,27 +52,36 @@ export const PostDetail = () => {
     if (!window.confirm('Are you sure you want to delete this post?')) return;
 
     setIsDeleting(true);
+    setDeleteError(null);
     try {
-      const token = localStorage.getItem('admin_passkey');
-      const response = await fetch(`/api/posts/${post.id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (response.ok) {
-        navigate('/blog');
-      } else {
-        const error = await response.json();
-        alert(`Failed to delete post: ${error.error || 'Unknown error'}`);
-      }
-    } catch (error) {
+      // ✅ api.delete adds token automatically
+      await api.delete(`/api/posts/${post.id}`);
+      navigate('/blog');
+    } catch (error: any) {
       console.error('Delete error:', error);
-      alert('Failed to delete post');
+      setDeleteError('Failed to delete post. Please try again.');
     } finally {
       setIsDeleting(false);
     }
+  };
+
+  const handleLike = async () => {
+    if (!liked && post) {
+      try {
+        await api.post(`/api/posts/${post.id}/like`, {});
+        setLiked(true);
+        setLikesCount(prev => prev + 1);
+      } catch (error) {
+        console.error('Failed to like post:', error);
+      }
+    }
+  };
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    // ✅ Inline feedback instead of alert()
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 2000);
   };
 
   if (isLoading) {
@@ -80,33 +93,20 @@ export const PostDetail = () => {
     );
   }
 
-  if (!post) {
+  if (error || !post) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
+        <div className="text-6xl mb-4">📭</div>
         <h1 className="text-4xl font-bold text-text-primary mb-4">Post Not Found</h1>
-        <Link to="/blog" className="text-electric-blue hover:underline">Back to Blog</Link>
+        <p className="text-text-secondary mb-6">{error || 'This post does not exist.'}</p>
+        <Link to="/blog" className="text-electric-blue hover:underline">
+          Back to Blog
+        </Link>
       </div>
     );
   }
 
   const topic = TOPICS.find(t => t.id === post.topic);
-
-  const handleLike = async () => {
-    if (!liked && post) {
-      try {
-        await fetch(`/api/posts/${post.id}/like`, { method: 'POST' });
-        setLiked(true);
-        setLikesCount(prev => prev + 1);
-      } catch (error) {
-        console.error('Failed to like post:', error);
-      }
-    }
-  };
-
-  const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    alert('Link copied to clipboard!');
-  };
 
   return (
     <div className="relative">
@@ -147,19 +147,26 @@ export const PostDetail = () => {
           )}
         </div>
 
+        {/* ✅ Inline delete error */}
+        {deleteError && (
+          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
+            {deleteError}
+          </div>
+        )}
+
         <header className="mb-12">
           <div className="flex flex-col md:flex-row md:items-center gap-8 mb-8">
             {post.thumbnail && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 className="shrink-0"
               >
                 <div className="relative group">
                   <div className="absolute -inset-1 bg-gradient-to-r from-electric-blue to-neon-purple rounded-full blur opacity-25 group-hover:opacity-50 transition duration-500"></div>
-                  <img 
-                    src={post.thumbnail} 
-                    alt={post.title} 
+                  <img
+                    src={post.thumbnail}
+                    alt={post.title}
                     className="relative w-32 h-32 rounded-full object-cover border-2 border-bg-secondary shadow-2xl"
                   />
                 </div>
@@ -213,19 +220,24 @@ export const PostDetail = () => {
                 onClick={handleLike}
                 className={cn(
                   "flex items-center space-x-2 px-6 py-3 rounded-full border transition-all",
-                  liked 
-                    ? "bg-pink-500/10 border-pink-500/50 text-pink-500" 
+                  liked
+                    ? "bg-pink-500/10 border-pink-500/50 text-pink-500"
                     : "bg-bg-secondary border-border-primary text-text-muted hover:border-pink-500/50 hover:text-pink-500"
                 )}
               >
                 <Heart className={cn("w-5 h-5", liked && "fill-current")} />
                 <span className="font-bold">{likesCount}</span>
               </button>
-              
+
               <div className="flex items-center space-x-4">
                 <span className="text-sm text-text-muted font-medium">Share:</span>
-                <button onClick={copyLink} className="p-2 text-text-muted hover:text-text-primary bg-bg-secondary rounded-full border border-border-primary transition-colors">
-                  <LinkIcon className="w-4 h-4" />
+                {/* ✅ Inline feedback instead of alert() */}
+                <button
+                  onClick={copyLink}
+                  className="p-2 text-text-muted hover:text-text-primary bg-bg-secondary rounded-full border border-border-primary transition-colors relative"
+                  title={linkCopied ? 'Copied!' : 'Copy link'}
+                >
+                  <LinkIcon className={cn("w-4 h-4", linkCopied && "text-green-400")} />
                 </button>
                 <button className="p-2 text-text-muted hover:text-text-primary bg-bg-secondary rounded-full border border-border-primary transition-colors">
                   <Twitter className="w-4 h-4" />
@@ -234,6 +246,13 @@ export const PostDetail = () => {
                   <Linkedin className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* ✅ Copied toast */}
+              {linkCopied && (
+                <span className="text-xs text-green-400 font-medium">
+                  Link copied!
+                </span>
+              )}
             </div>
 
             <div className="flex items-center space-x-2 text-text-muted">

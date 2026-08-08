@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Save, X, Terminal, Type, Hash, Code2, Link as LinkIcon, Calendar, CheckCircle2, Loader2 } from 'lucide-react';
 import { TOPICS } from '../constants';
 import { cn } from '../utils';
+import { api } from '../api';
 
 export const AddProject = () => {
   const navigate = useNavigate();
@@ -23,28 +24,28 @@ export const AddProject = () => {
   });
   const [isLoading, setIsLoading] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (editId) {
       const fetchProject = async () => {
         setIsLoading(true);
         try {
-          const response = await fetch('/api/projects');
-          const projects = await response.json();
-          const projectToEdit = projects.find((p: any) => p.id === editId);
-          if (projectToEdit) {
-            setFormData({
-              name: projectToEdit.name,
-              description: projectToEdit.description,
-              techStack: projectToEdit.techStack.join(', '),
-              topic: projectToEdit.topic,
-              status: projectToEdit.status,
-              githubUrl: projectToEdit.githubUrl,
-              liveUrl: projectToEdit.liveUrl || '',
-              featured: projectToEdit.featured,
-              startDate: projectToEdit.startDate
-            });
-          }
+          // ✅ Fetch single project directly by ID
+          const projectToEdit = await api.get(`/api/projects/${editId}`);
+          setFormData({
+            name: projectToEdit.name,
+            description: projectToEdit.description,
+            techStack: Array.isArray(projectToEdit.techStack)
+              ? projectToEdit.techStack.join(', ')
+              : projectToEdit.techStack,
+            topic: projectToEdit.topic,
+            status: projectToEdit.status,
+            githubUrl: projectToEdit.githubUrl,
+            liveUrl: projectToEdit.liveUrl || '',
+            featured: projectToEdit.featured,
+            startDate: projectToEdit.startDate
+          });
         } catch (error) {
           console.error('Failed to fetch project for editing:', error);
         } finally {
@@ -64,33 +65,25 @@ export const AddProject = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setSubmitError(null);
 
     try {
-      const token = localStorage.getItem('admin_passkey');
-      const url = editId ? `/api/projects/${editId}` : '/api/projects';
-      const method = editId ? 'PUT' : 'POST';
+      const payload = {
+        ...formData,
+        techStack: formData.techStack.split(',').map(t => t.trim()).filter(t => t)
+      };
 
-      const response = await fetch(url, {
-        method: method,
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          ...formData,
-          techStack: formData.techStack.split(',').map(t => t.trim()).filter(t => t)
-        })
-      });
-
-      if (response.ok) {
-        navigate('/projects');
+      // ✅ api utility adds token automatically
+      if (editId) {
+        await api.put(`/api/projects/${editId}`, payload);
       } else {
-        const data = await response.json();
-        alert(`Error: ${data.error}`);
+        await api.post('/api/projects', payload);
       }
-    } catch (error) {
+
+      navigate('/projects');
+    } catch (error: any) {
       console.error('Failed to save project:', error);
-      alert('Failed to save project. Check console for details.');
+      setSubmitError(error.message || 'Failed to save project. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -257,6 +250,13 @@ export const AddProject = () => {
               Feature this project on the homepage
             </label>
           </div>
+
+          {/* ✅ Inline error instead of alert() */}
+          {submitError && (
+            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
+              {submitError}
+            </div>
+          )}
 
           <div className="flex justify-end pt-4">
             <button

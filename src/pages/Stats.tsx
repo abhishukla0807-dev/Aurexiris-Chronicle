@@ -8,19 +8,22 @@ import { Trophy, Flame, BookOpen, Calendar, Loader2 } from 'lucide-react';
 import { TOPICS } from '../constants';
 import { cn } from '../utils';
 import { Post } from '../types';
+import { api } from '../api';
 
 export const Stats = () => {
   const [posts, setPosts] = React.useState<Post[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const fetchPosts = async () => {
       try {
-        const response = await fetch('/api/posts');
-        const data = await response.json();
+        setError(null);
+        const data = await api.get('/api/posts');
         setPosts(data);
       } catch (error) {
         console.error('Failed to fetch posts:', error);
+        setError('Failed to load stats. Please try again.');
       } finally {
         setIsLoading(false);
       }
@@ -53,6 +56,23 @@ export const Stats = () => {
       </div>
     );
   }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-40">
+        <div className="text-6xl mb-4">⚠️</div>
+        <h3 className="text-xl font-bold text-text-primary mb-2">Something went wrong</h3>
+        <p className="text-text-secondary mb-6">{error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="text-electric-blue hover:underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-12 space-y-12">
       <header>
@@ -105,16 +125,14 @@ export const Stats = () => {
                   paddingAngle={5}
                   dataKey="value"
                   isAnimationActive={true}
-                  animationBegin={200}        // ✅ enables animation
-                  animationDuration={800}           // ✅ smooth transition (ms)
+                  animationBegin={200}
+                  animationDuration={800}
                   animationEasing="ease-out"
-
                 >
                   {topicDistribution.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
-
                 <Tooltip
                   contentStyle={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-primary)', borderRadius: '8px' }}
                   itemStyle={{ color: 'var(--text-primary)' }}
@@ -163,11 +181,10 @@ export const Stats = () => {
                   fill="url(#colorCount)"
                   strokeWidth={3}
                   isAnimationActive={true}
-                  animationBegin={200}        // ✅ enables animation
-                  animationDuration={1000}          // ✅ smooth transition (ms)
-                  animationEasing="ease-in-out"     // ✅ easing curve
+                  animationBegin={200}
+                  animationDuration={1000}
+                  animationEasing="ease-in-out"
                 />
-
               </AreaChart>
             </ResponsiveContainer>
           </div>
